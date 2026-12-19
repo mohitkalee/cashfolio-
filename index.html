@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cashfolio — Student Budget &amp; Expense Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@500;600;700&family=Kaushan+Script&family=Sour+Gummy:wght@800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    :root {
+      --stage: #BFE3D8;
+      --deep: #9ECFC1;
+      --glow: rgb(238, 251, 247);
+      --cream: #FFFDF7;
+      --ink: #122B24;
+      --text: #122B24;
+      --btn-text: #FFFFFF;
+      --mark: #1B6B56;
+
+      /* Semantic budget health */
+      --safe: #10B981;
+      --safe-bg: #ECFDF5;
+      --warn: #F59E0B;
+      --warn-bg: #FFFBEB;
+      --danger: #EF4444;
+      --danger-bg: #FEF2F2;
+
+      /* Category colors */
+      --cat-food: #F97316;
+      --cat-travel: #0EA5E9;
+      --cat-study: #8B5CF6;
+      --cat-fun: #EC4899;
+
+      /* Desktop scaling unit */
+      --u: min(calc(100vw / 1440), calc(100vh / 900));
+    }
+
+    @media (max-width: 820px), (max-aspect-ratio: 4/5) {
+      :root {
+        --u: min(calc(100vw / 390), calc(100vh / 844));
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background: var(--deep);
+      color: var(--text);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    body {
+      background: var(--stage);
+      color: var(--text);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    .disp {
+      font-family: 'Sour Gummy', 'DM Sans', sans-serif;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+    }
+
+    .num {
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* =====================================================================
+       FIXED FULL-SCREEN 3D CANVAS (z-index: 6) & SPRINKLE FX (z-index: 25)
+       ===================================================================== */
+    #gl {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    #fx-sprinkle {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 25;
+      pointer-events: none;
+    }
+
+    /* =====================================================================
+       SEAMLESS 4-SECTION STAGE
+       ===================================================================== */
+    .stage-section {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      min-height: 620px;
+    }
+
+    #hero, #s4 {
+      overflow: hidden;
+    }
+
+    #s2, #s3 {
+      overflow: visible;
+    }
+
+    .sec-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    #hero .sec-bg {
+      background:
+        radial-gradient(48% 60% at 50% 46%, rgba(238, 251, 247, 0.95) 0%, rgba(238, 251, 247, 0.55) 30%, transparent 70%),
+        linear-gradient(90deg, var(--deep) 0%, transparent 24%, transparent 76%, var(--deep) 100%),
+        var(--stage);
+    }
+
+    #s2 .sec-bg {
+      background:
+        radial-gradient(44% 62% at 70% 58%, rgba(238, 251, 247, 0.95) 0%, rgba(238, 251, 247, 0.55) 30%, transparent 70%),
+        linear-gradient(90deg, var(--deep) 0%, transparent 24%, transparent 76%, var(--deep) 100%),
+        var(--stage);
+    }
+
+    #s3 .sec-bg {
+      background:
+        radial-gradient(44% 60% at 28% 48%, rgba(238, 251, 247, 0.95) 0%, rgba(238, 251, 247, 0.55) 30%, transparent 70%),
+        linear-gradient(90deg, var(--deep) 0%, transparent 24%, transparent 76%, var(--deep) 100%),
+        var(--stage);
+    }
+
+    #s4 .sec-bg {
+      background:
+        radial-gradient(44% 62% at 70% 55%, rgba(238, 251, 247, 0.95) 0%, rgba(238, 251, 247, 0.55) 30%, transparent 70%),
+        linear-gradient(90deg, var(--deep) 0%, transparent 24%, transparent 76%, var(--deep) 100%),
+        var(--stage);
+    }
+
+    .stagefade {
+      opacity: 0;
+      filter: blur(24px);
+    }
+
+    /* =====================================================================
+       HERO NAV (z-index: 8)
+       ===================================================================== */
+    .hero-nav {
+      position: absolute;
+      top: calc(36 * var(--u));
+      left: 0;
+      right: 0;
+      height: calc(50 * var(--u));
+      padding: 0 calc(56 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 8;
+    }
+
+    .logo-wrap {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      text-decoration: none;
+    }
+
+    .logo-text {
+      font-family: 'Kaushan Script', cursive;
+      font-size: calc(46 * var(--u));
+      line-height: 1;
+      color: var(--text);
+      padding-bottom: calc(6 * var(--u));
+    }
+
+    .logo-swash {
+      position: absolute;
+      left: 4%;
+      bottom: calc(-6 * var(--u));
+      width: 96%;
+      height: calc(13 * var(--u));
+    }
+
+    .nav-center {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+    }
+
+    .nav-pill {
+      height: calc(48 * var(--u));
+      padding: 0 calc(22 * var(--u));
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      font-size: calc(18 * var(--u));
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .nav-pill:hover {
+      transform: scale(1.04);
+    }
+
+    .nav-pill.light {
+      background: #FFFFFF;
+      color: var(--ink);
+    }
+
+    .nav-pill.dark {
+      background: var(--ink);
+      color: var(--btn-text);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: calc(10 * var(--u));
+    }
+
+    .budget-pill {
+      height: calc(48 * var(--u));
+      padding: 0 calc(22 * var(--u));
+      border-radius: 999px;
+      background: #FFFFFF;
+      color: var(--ink);
+      font-size: calc(15 * var(--u));
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      gap: calc(6 * var(--u));
+      transition: transform 0.2s;
+    }
+
+    .budget-pill:hover {
+      transform: scale(1.04);
+    }
+
+    .ledger-badge-btn {
+      position: relative;
+      width: calc(48 * var(--u));
+      height: calc(48 * var(--u));
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--btn-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.2s;
+    }
+
+    .ledger-badge-btn:hover {
+      transform: scale(1.05);
+    }
+
+    .ledger-badge-btn svg {
+      width: 46%;
+      height: 46%;
+    }
+
+    .badge-count {
+      position: absolute;
+      top: calc(-6 * var(--u));
+      right: calc(-6 * var(--u));
+      width: calc(24 * var(--u));
+      height: calc(24 * var(--u));
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--btn-text);
+      border: 2px solid var(--stage);
+      font-size: calc(12 * var(--u));
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    /* =====================================================================
+       HERO ELEMENTS
+       ===================================================================== */
+    .v-headline {
+      position: absolute;
+      left: calc(42 * var(--u));
+      bottom: 28vh;
+      font-size: calc(74 * var(--u));
+      line-height: 0.9;
+      color: var(--text);
+      white-space: nowrap;
+      transform-origin: left bottom;
+      transform: rotate(-90deg) translateY(100%);
+      z-index: 7;
+      pointer-events: none;
+    }
+
+    .prop {
+      position: absolute;
+      z-index: 7;
+      pointer-events: auto;
+      cursor: default;
+      filter: drop-shadow(0 calc(16 * var(--u)) calc(18 * var(--u)) rgba(18, 43, 36, 0.22));
+      transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.35s ease;
+    }
+
+    .prop:hover {
+      filter: drop-shadow(0 calc(22 * var(--u)) calc(26 * var(--u)) rgba(18, 43, 36, 0.34));
+    }
+
+    .prop.c1:hover { transform: rotate(-2deg) scale(1.12); }
+    .prop.c2:hover { transform: rotate(8deg) scale(1.12); }
+    .prop.c3:hover { transform: rotate(0deg) scale(1.12); }
+    .prop.c4:hover { transform: rotate(-8deg) scale(1.12); }
+
+    .prop svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .prop.c1 { left: 22.5%; top: 16%; width: calc(140 * var(--u)); height: calc(140 * var(--u)); transform: rotate(-8deg); }
+    .prop.c2 { left: 69.5%; top: 21%; width: calc(145 * var(--u)); height: calc(145 * var(--u)); transform: rotate(14deg); }
+    .prop.c3 { left: 73.5%; top: 44%; width: calc(130 * var(--u)); height: calc(130 * var(--u)); transform: rotate(-6deg); }
+    .prop.c4 { left: 21.5%; top: 58%; width: calc(138 * var(--u)); height: calc(138 * var(--u)); transform: rotate(-18deg); }
+
+    .orbit-ring {
+      position: absolute;
+      left: 50%;
+      top: 68.5%;
+      width: calc(880 * var(--u));
+      height: calc(126 * var(--u));
+      transform: translateX(-50%);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    .drag-handle {
+      position: absolute;
+      left: 50%;
+      top: 74%;
+      transform: translate(-50%, -50%);
+      width: calc(36 * var(--u));
+      height: calc(36 * var(--u));
+      border-radius: 50%;
+      background: var(--ink);
+      color: var(--btn-text);
+      z-index: 9;
+      cursor: grab;
+      display: grid;
+      place-items: center;
+      touch-action: none;
+      box-shadow: 0 6px 16px rgba(18, 43, 36, 0.25);
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .drag-handle svg {
+      width: 56%;
+      height: 56%;
+    }
+
+    /* Bottom-left KPIs & Quote */
+    .hero-thumbs {
+      position: absolute;
+      left: calc(48 * var(--u));
+      top: 76.5%;
+      display: flex;
+      gap: calc(12 * var(--u));
+      z-index: 7;
+    }
+
+    .thumb-card {
+      width: calc(82 * var(--u));
+      height: calc(82 * var(--u));
+      border-radius: calc(16 * var(--u));
+      background: var(--cream);
+      border: calc(3 * var(--u)) solid rgba(18, 43, 36, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(6 * var(--u));
+      transition: transform 0.2s, border-color 0.2s;
+    }
+
+    .thumb-card.is-active {
+      border-color: #FFFFFF;
+      box-shadow: 0 8px 20px rgba(18, 43, 36, 0.14);
+    }
+
+    .thumb-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .thumb-val {
+      font-size: calc(16 * var(--u));
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .thumb-lbl {
+      font-size: calc(11 * var(--u));
+      font-weight: 700;
+      color: var(--mark);
+      text-transform: uppercase;
+    }
+
+    .hero-review {
+      position: absolute;
+      left: calc(48 * var(--u));
+      top: 87.5%;
+      width: calc(370 * var(--u));
+      font-size: calc(15.5 * var(--u));
+      line-height: 1.35;
+      color: var(--text);
+      font-weight: 500;
+      z-index: 7;
+    }
+
+    /* Bottom-center: Remaining Balance + PART 1 Monthly Budget Summary Bar */
+    .hero-center-summary {
+      position: absolute;
+      left: 50%;
+      top: 84%;
+      transform: translate(-50%, -50%);
+      width: calc(460 * var(--u));
+      text-align: center;
+      z-index: 7;
+    }
+
+    .hero-balance {
+      font-size: calc(82 * var(--u));
+      line-height: 0.95;
+      color: var(--text);
+      margin-bottom: calc(8 * var(--u));
+    }
+
+    .hero-balance.is-danger {
+      color: #B91C1C;
+    }
+
+    .summary-bar-pill {
+      background: rgba(255, 253, 247, 0.92);
+      border: 1.5px solid rgba(18, 43, 36, 0.2);
+      border-radius: calc(18 * var(--u));
+      padding: calc(10 * var(--u)) calc(14 * var(--u));
+      box-shadow: 0 10px 28px rgba(18, 43, 36, 0.1);
+    }
+
+    .summary-bar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: calc(12.5 * var(--u));
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: calc(6 * var(--u));
+    }
+
+    .master-track {
+      width: 100%;
+      height: calc(12 * var(--u));
+      background: rgba(18, 43, 36, 0.12);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .master-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: var(--safe);
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s ease;
+    }
+
+    .master-fill.is-warn { background: var(--warn); }
+    .master-fill.is-danger { background: var(--danger); }
+
+    .summary-status-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: calc(5 * var(--u));
+      font-size: calc(11.5 * var(--u));
+      font-weight: 600;
+      color: var(--mark);
+    }
+
+    /* Bottom-right: Arrows, Quick Filter Chips, CTA */
+    .hero-arrows {
+      position: absolute;
+      right: calc(96 * var(--u));
+      top: 74%;
+      display: flex;
+      gap: calc(12 * var(--u));
+      z-index: 7;
+    }
+
+    .arrow-circle {
+      width: calc(62 * var(--u));
+      height: calc(62 * var(--u));
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      transition: transform 0.2s;
+    }
+
+    .arrow-circle:hover {
+      transform: scale(1.06);
+    }
+
+    .arrow-circle.outline {
+      border: calc(2 * var(--u)) solid rgba(18, 43, 36, 0.75);
+      color: var(--text);
+    }
+
+    .arrow-circle.solid {
+      background: #FFFFFF;
+      color: var(--ink);
+      box-shadow: 0 8px 20px rgba(18, 43, 36, 0.12);
+    }
+
+    .arrow-circle svg {
+      width: 40%;
+      height: 40%;
+    }
+
+    .hero-chips {
+      position: absolute;
+      right: calc(52 * var(--u));
+      top: 83%;
+      display: flex;
+      gap: calc(8 * var(--u));
+      z-index: 7;
+    }
+
+    .chip-btn {
+      height: calc(42 * var(--u));
+      padding: 0 calc(16 * var(--u));
+      border-radius: 999px;
+      font-size: calc(14 * var(--u));
+      font-weight: 700;
+      border: calc(1.5 * var(--u)) solid rgba(18, 43, 36, 0.75);
+      color: var(--text);
+      transition: background-color 0.3s, color 0.3s, border-color 0.3s, transform 0.2s;
+    }
+
+    .chip-btn.is-light {
+      background: #FFFFFF;
+      border-color: #FFFFFF;
+      color: var(--ink);
+    }
+
+    .chip-btn.is-active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--btn-text);
+    }
+
+    .hero-cta {
+      position: absolute;
+      right: calc(76 * var(--u));
+      top: 92.5%;
+      transform: translateY(-50%);
+      height: calc(60 * var(--u));
+      padding: 0 calc(32 * var(--u));
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--btn-text);
+      font-size: calc(24 * var(--u));
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 7;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 12px 26px rgba(18, 43, 36, 0.22);
+    }
+
+    .hero-cta:hover {
+      transform: translateY(-50%) scale(1.04);
+    }
+
+    /* =====================================================================
+       CURVED MARQUEE RIBBON (Section 2 top) & WAVE (Section 3 bottom)
+       ===================================================================== */
+    .ribbon-wrap {
+      position: absolute;
+      top: calc(-30 * var(--u));
+      left: 0;
+      width: 100%;
+      height: calc(260 * var(--u));
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .wave-wrap {
+      position: absolute;
+      bottom: calc(-150 * var(--u));
+      left: 0;
+      width: 100%;
+      height: calc(300 * var(--u));
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .ribbon-wrap svg, .wave-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* =====================================================================
+       SECTION 2, 3, 4 COPY & INTERACTIVE TRACKER CARDS
+       ===================================================================== */
+    .copy-block {
+      position: absolute;
+      z-index: 7;
+    }
+
+    #s2 .copy-block {
+      left: calc(56 * var(--u));
+      top: 56%;
+      transform: translateY(-50%);
+      width: calc(600 * var(--u));
+    }
+
+    #s3 .copy-block {
+      left: 50%;
+      top: 47%;
+      transform: translateY(-50%);
+      width: calc(620 * var(--u));
+    }
+
+    #s4 .copy-block {
+      left: calc(56 * var(--u));
+      top: 54%;
+      transform: translateY(-50%);
+      width: calc(560 * var(--u));
+    }
+
+    .sec-h2 {
+      font-size: calc(64 * var(--u));
+      line-height: 0.94;
+      color: var(--text);
+      margin-bottom: calc(16 * var(--u));
+    }
+
+    .sec-p {
+      font-size: calc(17 * var(--u));
+      line-height: 1.4;
+      color: var(--text);
+      opacity: 0.92;
+      max-width: calc(480 * var(--u));
+      margin-bottom: calc(18 * var(--u));
+    }
+
+    .sec-btn {
+      height: calc(52 * var(--u));
+      padding: 0 calc(28 * var(--u));
+      border-radius: 999px;
+      background: var(--ink);
+      color: var(--btn-text);
+      font-size: calc(20 * var(--u));
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sec-btn:hover {
+      transform: scale(1.04);
+    }
+
+    /* Section Reveal Animation */
+    .reveal-item {
+      opacity: 0;
+      transform: translateY(calc(26 * var(--u)));
+      filter: blur(8px);
+      transition: opacity 1s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 1s cubic-bezier(0.22, 1, 0.36, 1),
+                  filter 1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .copy-block.is-revealed .reveal-item {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0);
+    }
+
+    .copy-block.is-revealed .reveal-d1 { transition-delay: 0.12s; }
+    .copy-block.is-revealed .reveal-d2 { transition-delay: 0.24s; }
+
+    /* Frosted Cream Panel inside Sections 2, 3, 4 */
+    .panel-card {
+      background: rgba(255, 253, 247, 0.94);
+      border: 1.5px solid rgba(18, 43, 36, 0.18);
+      border-radius: calc(22 * var(--u));
+      padding: calc(18 * var(--u));
+      box-shadow: 0 calc(16 * var(--u)) calc(36 * var(--u)) rgba(18, 43, 36, 0.1);
+      margin-bottom: calc(16 * var(--u));
+    }
+
+    /* PART 2: 4 Category Spending Bars (Plain CSS) */
+    .cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: calc(10 * var(--u));
+    }
+
+    .cat-row {
+      width: 100%;
+      text-align: left;
+      background: #FFFFFF;
+      border: 1.5px solid rgba(18, 43, 36, 0.1);
+      border-radius: calc(14 * var(--u));
+      padding: calc(10 * var(--u)) calc(14 * var(--u));
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s, box-shadow 0.25s;
+    }
+
+    .cat-row::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(191, 227, 216, 0.35), transparent 70%);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .cat-row:hover {
+      transform: translateY(-2px) scale(1.01);
+      border-color: var(--ink);
+      box-shadow: 0 10px 24px rgba(18, 43, 36, 0.12);
+    }
+
+    .cat-row:hover::before {
+      opacity: 1;
+    }
+
+    .cat-row.is-active {
+      border-color: var(--ink);
+      box-shadow: 0 4px 14px rgba(18, 43, 36, 0.12);
+    }
+
+    .cat-row.is-updated {
+      animation: pulseRow 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @keyframes pulseRow {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: none; }
+    }
+
+    .cat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: calc(14 * var(--u));
+      font-weight: 700;
+      margin-bottom: calc(6 * var(--u));
+    }
+
+    .cat-track {
+      width: 100%;
+      height: calc(10 * var(--u));
+      background: rgba(18, 43, 36, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .cat-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.55s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s;
+    }
+
+    .cat-foot {
+      display: flex;
+      justify-content: space-between;
+      margin-top: calc(5 * var(--u));
+      font-size: calc(11.5 * var(--u));
+      font-weight: 600;
+      color: #48635A;
+    }
+
+    /* PART 3: Recent Expenses + Filter */
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: calc(6 * var(--u));
+      margin-bottom: calc(10 * var(--u));
+    }
+
+    .f-pill {
+      height: calc(32 * var(--u));
+      padding: 0 calc(12 * var(--u));
+      border-radius: 999px;
+      font-size: calc(12.5 * var(--u));
+      font-weight: 700;
+      background: #FFFFFF;
+      border: 1.5px solid rgba(18, 43, 36, 0.14);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      gap: calc(5 * var(--u));
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .f-pill:hover {
+      transform: translateY(-2px);
+      border-color: var(--ink);
+      box-shadow: 0 4px 12px rgba(18, 43, 36, 0.1);
+    }
+
+    .f-pill.is-active {
+      background: var(--ink);
+      color: #FFFFFF;
+      border-color: var(--ink);
+    }
+
+    .filter-banner {
+      display: flex;
+      justify-content: space-between;
+      font-size: calc(12.5 * var(--u));
+      font-weight: 700;
+      color: var(--mark);
+      margin-bottom: calc(8 * var(--u));
+      padding: 0 calc(4 * var(--u));
+    }
+
+    .exp-scroll {
+      max-height: calc(250 * var(--u));
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: calc(8 * var(--u));
+      padding-right: calc(4 * var(--u));
+    }
+
+    .exp-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: calc(10 * var(--u));
+      background: #FFFFFF;
+      border: 1px solid rgba(18, 43, 36, 0.1);
+      border-radius: calc(12 * var(--u));
+      padding: calc(9 * var(--u)) calc(12 * var(--u));
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .exp-row:hover {
+      transform: translateX(3px);
+      border-color: rgba(18, 43, 36, 0.35);
+      box-shadow: 0 6px 16px rgba(18, 43, 36, 0.08);
+    }
+
+    .exp-row.is-new {
+      animation: newFlash 0.85s ease;
+    }
+
+    @keyframes newFlash {
+      0% { background: #ECFDF5; border-color: #10B981; transform: translateY(-6px); }
+      100% { background: #FFFFFF; border-color: rgba(18, 43, 36, 0.1); transform: translateY(0); }
+    }
+
+    .exp-title {
+      font-size: calc(14 * var(--u));
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .exp-meta {
+      font-size: calc(11.5 * var(--u));
+      color: #546E65;
+    }
+
+    .exp-right {
+      display: flex;
+      align-items: center;
+      gap: calc(8 * var(--u));
+      flex-shrink: 0;
+    }
+
+    .exp-amt {
+      font-size: calc(14 * var(--u));
+      font-weight: 700;
+    }
+
+    .del-btn {
+      width: calc(24 * var(--u));
+      height: calc(24 * var(--u));
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: calc(15 * var(--u));
+      color: #6B7280;
+    }
+
+    .del-btn:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    /* PART 4: Add Expense Form */
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr calc(120 * var(--u));
+      gap: calc(10 * var(--u));
+      margin-bottom: calc(10 * var(--u));
+    }
+
+    .inp {
+      height: calc(42 * var(--u));
+      padding: 0 calc(12 * var(--u));
+      border-radius: calc(12 * var(--u));
+      border: 1.5px solid rgba(18, 43, 36, 0.2);
+      background: #FFFFFF;
+      font-size: calc(14 * var(--u));
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .inp:focus {
+      outline: none;
+      border-color: var(--ink);
+    }
+
+    .cat-pick {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: calc(8 * var(--u));
+      margin-bottom: calc(12 * var(--u));
+    }
+
+    .pick-btn {
+      height: calc(36 * var(--u));
+      border-radius: calc(10 * var(--u));
+      border: 1.5px solid rgba(18, 43, 36, 0.16);
+      background: #FFFFFF;
+      font-size: calc(12.5 * var(--u));
+      font-weight: 700;
+    }
+
+    .pick-btn.is-selected {
+      background: var(--ink);
+      color: #FFFFFF;
+      border-color: var(--ink);
+    }
+
+    .add-submit {
+      width: 100%;
+      height: calc(44 * var(--u));
+      border-radius: 999px;
+      background: var(--ink);
+      color: #FFFFFF;
+      font-size: calc(17 * var(--u));
+      transition: transform 0.2s;
+    }
+
+    .add-submit:hover {
+      transform: scale(1.02);
+    }
+
+    .sample-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: calc(6 * var(--u));
+      margin-top: calc(10 * var(--u));
+    }
+
+    .sample-chip {
+      font-size: calc(11.5 * var(--u));
+      font-weight: 700;
+      padding: calc(5 * var(--u)) calc(10 * var(--u));
+      border-radius: 999px;
+      background: #FFFFFF;
+      border: 1px solid rgba(18, 43, 36, 0.2);
+      color: var(--ink);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, color 0.2s, box-shadow 0.2s;
+    }
+
+    .sample-chip:hover {
+      background: var(--ink);
+      color: #FFFFFF;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(18, 43, 36, 0.18);
+    }
+
+    .form-err {
+      margin-top: calc(6 * var(--u));
+      font-size: calc(12 * var(--u));
+      font-weight: 700;
+      color: var(--danger);
+      min-height: calc(16 * var(--u));
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: calc(22 * var(--u));
+      left: 50%;
+      transform: translate(-50%, 16px);
+      z-index: 30;
+      background: var(--ink);
+      color: #FFFFFF;
+      padding: calc(10 * var(--u)) calc(18 * var(--u));
+      border-radius: 999px;
+      font-size: calc(13.5 * var(--u));
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 12px 30px rgba(18, 43, 36, 0.25);
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* =====================================================================
+       SMALL-SCREEN LAYOUT (<820px or <4/5 aspect; 390x844 frame)
+       ===================================================================== */
+    @media (max-width: 820px), (max-aspect-ratio: 4/5) {
+      .stage-section {
+        min-height: 560px;
+      }
+
+      .hero-nav {
+        top: calc(18 * var(--u));
+        height: calc(36 * var(--u));
+        padding: 0 calc(16 * var(--u));
+      }
+
+      .logo-text { font-size: calc(24 * var(--u)); }
+      .nav-center { gap: calc(5 * var(--u)); }
+      .nav-pill { height: calc(30 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(11.5 * var(--u)); }
+      .budget-pill { height: calc(30 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(10.5 * var(--u)); }
+      .ledger-badge-btn { width: calc(30 * var(--u)); height: calc(30 * var(--u)); }
+      .badge-count { width: calc(17 * var(--u)); height: calc(17 * var(--u)); font-size: calc(9 * var(--u)); top: calc(-5 * var(--u)); right: calc(-5 * var(--u)); }
+
+      .v-headline { left: calc(14 * var(--u)); bottom: 40vh; font-size: calc(46 * var(--u)); }
+
+      .prop.c1 { left: 38%; top: 12.5%; width: calc(74 * var(--u)); height: calc(74 * var(--u)); }
+      .prop.c2 { left: 79%; top: 15%; width: calc(70 * var(--u)); height: calc(70 * var(--u)); }
+      .prop.c3 { left: 80%; top: 40%; width: calc(62 * var(--u)); height: calc(62 * var(--u)); }
+      .prop.c4 { left: 31%; top: 43%; width: calc(70 * var(--u)); height: calc(70 * var(--u)); }
+
+      .orbit-ring { left: 60%; top: 49%; width: calc(250 * var(--u)); height: calc(56 * var(--u)); }
+      .drag-handle { left: 60%; top: 53%; width: calc(28 * var(--u)); height: calc(28 * var(--u)); }
+
+      .hero-center-summary { left: 50%; top: 65%; width: calc(330 * var(--u)); }
+      .hero-balance { font-size: calc(46 * var(--u)); }
+
+      .hero-thumbs { left: calc(16 * var(--u)); top: 76%; gap: calc(8 * var(--u)); }
+      .thumb-card { width: calc(52 * var(--u)); height: calc(52 * var(--u)); border-radius: calc(11 * var(--u)); }
+      .hero-review { left: calc(16 * var(--u)); top: 84.5%; width: calc(175 * var(--u)); font-size: calc(11.5 * var(--u)); }
+
+      .hero-arrows { right: calc(16 * var(--u)); top: 75%; }
+      .arrow-circle { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
+      .hero-chips { right: calc(16 * var(--u)); top: 82.5%; }
+      .chip-btn { height: calc(30 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(11.5 * var(--u)); }
+      .hero-cta { right: calc(16 * var(--u)); top: 91.5%; height: calc(44 * var(--u)); padding: 0 calc(22 * var(--u)); font-size: calc(17 * var(--u)); }
+
+      .ribbon-wrap { top: calc(-8 * var(--u)); height: calc(80 * var(--u)); }
+      .wave-wrap { bottom: calc(-50 * var(--u)); height: calc(100 * var(--u)); }
+
+      #s2 .copy-block, #s3 .copy-block, #s4 .copy-block {
+        left: calc(22 * var(--u));
+        right: calc(22 * var(--u));
+        width: auto;
+        transform: none;
+      }
+
+      #s2 .copy-block { top: calc(78 * var(--u)); }
+      #s3 .copy-block { top: calc(64 * var(--u)); }
+      #s4 .copy-block { top: calc(74 * var(--u)); }
+
+      .sec-h2 { font-size: calc(38 * var(--u)); margin-bottom: calc(10 * var(--u)); }
+      .sec-p { font-size: calc(13.5 * var(--u)); margin-bottom: calc(10 * var(--u)); }
+      .sec-btn { height: calc(42 * var(--u)); font-size: calc(16 * var(--u)); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .stagefade { opacity: 1 !important; filter: none !important; }
+      .reveal-item { opacity: 1 !important; transform: none !important; filter: none !important; transition: none !important; }
+      * { transition-duration: 0.001ms !important; animation-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <!-- FIXED FULL-SCREEN 3D CANVAS & SPRINKLE FX -->
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="fx-sprinkle" aria-hidden="true"></canvas>
+
+  <!-- SECTION 1: HERO & MONTHLY BUDGET SUMMARY BAR -->
+  <section id="hero" class="stage-section stagefade">
+    <div class="sec-bg"></div>
+
+    <!-- Nav -->
+    <nav class="hero-nav" aria-label="Primary navigation">
+      <a href="#hero" class="logo-wrap" data-scroll="#hero">
+        <span class="logo-text">Cashfolio</span>
+        <svg class="logo-swash" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M2 11 C60 3 120 2 198 6 C140 5 70 7 6 13 Z" fill="#122B24" />
+        </svg>
+      </a>
+
+      <div class="nav-center">
+        <a href="#s2" class="nav-pill light disp" data-scroll="#s2">Categories</a>
+        <a href="#s3" class="nav-pill dark disp" data-scroll="#s3">Expenses</a>
+      </div>
+
+      <div class="nav-right">
+        <button type="button" class="budget-pill" id="btn-edit-budget" title="Change monthly pocket money">
+          <span>LIMIT</span>
+          <span class="num" id="nav-budget">₹5,000</span>
+        </button>
+        <a href="#s4" class="ledger-badge-btn" data-scroll="#s4" aria-label="Add expense">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+            <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
+          </svg>
+          <span class="badge-count num" id="nav-count">9</span>
+        </a>
+      </div>
+    </nav>
+
+    <!-- Vertical Headline -->
+    <h1 class="v-headline disp">Track every<br />small spend.</h1>
+
+    <!-- 4 Floating Stationery & Student Spend Props -->
+    <div class="prop c1" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <rect x="34" y="34" width="52" height="68" rx="12" fill="#FFFDF7" stroke="#122B24" stroke-width="4" />
+        <path d="M36 58 H84 L80 94 Q78 100 72 100 H48 Q42 100 40 94 Z" fill="#F97316" opacity="0.85" />
+        <rect x="30" y="28" width="60" height="12" rx="6" fill="#122B24" />
+        <rect x="62" y="10" width="8" height="24" rx="4" transform="rotate(14 62 10)" fill="#EC4899" stroke="#122B24" stroke-width="3" />
+      </svg>
+    </div>
+    <div class="prop c2" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <rect x="18" y="32" width="84" height="56" rx="12" fill="#0EA5E9" stroke="#122B24" stroke-width="4" />
+        <line x1="42" y1="32" x2="42" y2="88" stroke="#FFFDF7" stroke-width="3.5" stroke-dasharray="6 5" />
+        <rect x="52" y="46" width="38" height="10" rx="5" fill="#FFFDF7" />
+        <rect x="52" y="64" width="24" height="8" rx="4" fill="#122B24" />
+      </svg>
+    </div>
+    <div class="prop c3" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <rect x="26" y="18" width="64" height="84" rx="10" fill="#8B5CF6" stroke="#122B24" stroke-width="4" />
+        <rect x="38" y="32" width="40" height="14" rx="4" fill="#FFFDF7" />
+        <line x1="38" y1="58" x2="78" y2="58" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round" />
+        <line x1="38" y1="70" x2="68" y2="70" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round" />
+      </svg>
+    </div>
+    <div class="prop c4" aria-hidden="true">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="42" fill="#F5C451" stroke="#122B24" stroke-width="4" />
+        <circle cx="60" cy="60" r="30" fill="none" stroke="#122B24" stroke-width="2.5" stroke-dasharray="6 4" />
+        <text x="60" y="72" text-anchor="middle" font-family="Sour Gummy, sans-serif" font-weight="900" font-size="38" fill="#122B24">₹</text>
+      </svg>
+    </div>
+
+    <!-- Orbit Ring + Drag Handle -->
+    <svg class="orbit-ring" viewBox="0 0 900 130" aria-hidden="true">
+      <ellipse cx="450" cy="65" rx="447" ry="62" fill="none" stroke="rgba(18,43,36,0.55)" stroke-width="1.6" vector-effect="non-scaling-stroke" />
+    </svg>
+
+    <button type="button" class="drag-handle" id="drag-handle" aria-label="Drag to rotate 3D Cashfolio">
+      <svg viewBox="0 0 20 20" fill="currentColor">
+        <path d="M7.5 5.5 3 10l4.5 4.5zM12.5 5.5 17 10l-4.5 4.5z" />
+      </svg>
+    </button>
+
+    <!-- Bottom-left KPIs & Quote -->
+    <div class="hero-thumbs">
+      <button type="button" class="thumb-card is-active" data-scroll="#s2">
+        <span class="thumb-val num" id="thumb-spent">₹1,380</span>
+        <span class="thumb-lbl">Spent</span>
+      </button>
+      <button type="button" class="thumb-card" data-scroll="#s3">
+        <span class="thumb-val num" id="thumb-daily">₹302</span>
+        <span class="thumb-lbl">/ Day</span>
+      </button>
+    </div>
+    <p class="hero-review">“Chai, metro rides, and stationery used to vanish fast. Now I see every rupee left at a glance.”</p>
+
+    <!-- Bottom-center: Remaining Balance + PART 1 Monthly Budget Summary Bar -->
+    <div class="hero-center-summary">
+      <div class="hero-balance disp num" id="hero-remaining">₹3,620</div>
+      <div class="summary-bar-pill">
+        <div class="summary-bar-row">
+          <span>Monthly Budget Summary</span>
+          <span class="num"><span id="bar-spent">₹1,380</span> / <span id="bar-budget">₹5,000</span></span>
+        </div>
+        <div class="master-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="36" id="master-progressbar">
+          <div class="master-fill" id="master-fill" style="width: 36.1%;"></div>
+        </div>
+        <div class="summary-status-line">
+          <span id="health-text">On Track · Healthy pace</span>
+          <span class="num" id="bar-pct">36.1% used</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom-right: Quarter-turn arrows, Quick-jump chips, CTA -->
+    <div class="hero-arrows">
+      <button type="button" class="arrow-circle outline" id="btn-turn-left" aria-label="Turn 3D model left">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m6-6-6 6 6 6"/></svg>
+      </button>
+      <button type="button" class="arrow-circle solid" id="btn-turn-right" aria-label="Turn 3D model right">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+      </button>
+    </div>
+
+    <div class="hero-chips">
+      <button type="button" class="chip-btn is-light" data-scroll="#s2">Bars</button>
+      <button type="button" class="chip-btn is-active" data-scroll="#s3">List</button>
+      <button type="button" class="chip-btn" id="btn-reset-demo">Reset</button>
+    </div>
+
+    <a href="#s4" class="hero-cta disp" data-scroll="#s4">+ Add Spend</a>
+  </section>
+
+  <!-- SECTION 2: MARQUEE RIBBON + 4 CATEGORY SPENDING BARS -->
+  <section id="s2" class="stage-section">
+    <div class="sec-bg"></div>
+
+    <!-- Curved Cream Ribbon -->
+    <div class="ribbon-wrap" aria-hidden="true">
+      <svg viewBox="0 0 1440 260" preserveAspectRatio="none">
+        <defs>
+          <path id="ribbon-curve" d="M-260 70 C 120 30, 380 210, 760 190 S 1300 40, 1700 70" />
+        </defs>
+        <use href="#ribbon-curve" fill="none" stroke="#FFFDF7" stroke-width="150" />
+        <text dy="29" class="disp" font-size="82" fill="#1B6B56">
+          <textPath id="marquee-path" href="#ribbon-curve" startOffset="0">track every snack, ride &amp; pen — Cashfolio — track every snack, ride &amp; pen — Cashfolio — track every snack, ride &amp; pen — Cashfolio — track every snack, ride &amp; pen — Cashfolio — track every snack, ride &amp; pen — Cashfolio — </textPath>
+        </text>
+      </svg>
+    </div>
+
+    <div class="copy-block" id="copy-s2">
+      <h2 class="sec-h2 disp reveal-item">4 categories,<br />zero guesswork.</h2>
+      <div class="panel-card reveal-item reveal-d1">
+        <div class="cat-list" id="category-bars">
+          <!-- Rendered by JS using pure CSS bars -->
+        </div>
+      </div>
+      <a href="#s3" class="sec-btn disp reveal-item reveal-d2" data-scroll="#s3">See Expenses ↓</a>
+    </div>
+  </section>
+
+  <!-- SECTION 3: RECENT EXPENSES LIST + CATEGORY FILTER + WAVE -->
+  <section id="s3" class="stage-section">
+    <div class="sec-bg"></div>
+
+    <div class="copy-block" id="copy-s3">
+      <h2 class="sec-h2 disp reveal-item">Recent spends<br />at a glance.</h2>
+      <div class="panel-card reveal-item reveal-d1">
+        <div class="filter-pills" id="filter-bar" role="tablist" aria-label="Filter expenses"></div>
+        <div class="filter-banner" id="filter-summary"></div>
+        <div class="exp-scroll" id="expense-list"></div>
+      </div>
+      <a href="#s4" class="sec-btn disp reveal-item reveal-d2" data-scroll="#s4">Add New Spend ↓</a>
+    </div>
+
+    <!-- Curved Cream Wave straddling s3 / s4 -->
+    <div class="wave-wrap" aria-hidden="true">
+      <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+        <path d="M-80 150 C 140 60, 330 40, 560 110 S 980 250, 1180 170 S 1420 40, 1540 80" fill="none" stroke="#FFFDF7" stroke-width="130" stroke-linecap="round" />
+      </svg>
+    </div>
+  </section>
+
+  <!-- SECTION 4: ADD EXPENSE FORM -->
+  <section id="s4" class="stage-section">
+    <div class="sec-bg"></div>
+
+    <div class="copy-block" id="copy-s4">
+      <h2 class="sec-h2 disp reveal-item">Log a spend<br />in seconds.</h2>
+      <p class="sec-p reveal-item reveal-d1">Type a sample expense or tap a quick chip below to watch your summary bar, category bar, and list update right away.</p>
+
+      <div class="panel-card reveal-item reveal-d1">
+        <form id="expense-form" novalidate>
+          <div class="form-row">
+            <input id="exp-title" class="inp" type="text" placeholder="Item (e.g. Masala chai, metro, gel pens...)" maxlength="42" required />
+            <input id="exp-amount" class="inp num" type="number" step="1" min="1" placeholder="₹ 50" required />
+          </div>
+
+          <div class="cat-pick" id="cat-picker" role="radiogroup" aria-label="Category">
+            <button type="button" class="pick-btn is-selected" data-cat="Food">🍔 Food</button>
+            <button type="button" class="pick-btn" data-cat="Travel">🚌 Travel</button>
+            <button type="button" class="pick-btn" data-cat="Study">📚 Study</button>
+            <button type="button" class="pick-btn" data-cat="Fun">🎬 Fun</button>
+          </div>
+
+          <button type="submit" class="add-submit disp">+ Add Expense</button>
+          <div class="form-err" id="form-error" role="alert"></div>
+        </form>
+
+        <div class="sample-row">
+          <button type="button" class="sample-chip" data-sample-title="Masala Chai &amp; Samosa" data-sample-amount="45" data-sample-cat="Food">+ Chai ₹45</button>
+          <button type="button" class="sample-chip" data-sample-title="Metro Smart Card" data-sample-amount="60" data-sample-cat="Travel">+ Metro ₹60</button>
+          <button type="button" class="sample-chip" data-sample-title="Gel Pens &amp; Notes" data-sample-amount="120" data-sample-cat="Study">+ Stationery ₹120</button>
+          <button type="button" class="sample-chip" data-sample-title="Movie Ticket" data-sample-amount="250" data-sample-cat="Fun">+ Movie ₹250</button>
+        </div>
+      </div>
+
+      <a href="#hero" class="sec-btn disp reveal-item reveal-d2" data-scroll="#hero">Back to Summary ↑</a>
+    </div>
+  </section>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // =========================================================================
+    // 1. CASHFOLIO STATE & FICTIONAL DATA
+    // =========================================================================
+    const CATEGORIES = {
+      Food:   { icon: '🍔', color: '#F97316', limit: 1800 },
+      Travel: { icon: '🚌', color: '#0EA5E9', limit: 1000 },
+      Study:  { icon: '📚', color: '#8B5CF6', limit: 1200 },
+      Fun:    { icon: '🎬', color: '#EC4899', limit: 1000 }
+    };
+
+    const INITIAL_BUDGET = 5000;
+    const INITIAL_EXPENSES = [
+      { id: 1, title: 'Canteen Thali & Nimbu Pani', amount: 120, category: 'Food',   when: 'Today, 1:15 PM' },
+      { id: 2, title: 'Metro Smart Card Recharge', amount: 250, category: 'Travel', when: 'Today, 9:05 AM' },
+      { id: 3, title: 'Spiral Notebook & Gel Pens', amount: 165, category: 'Study',  when: 'Yesterday' },
+      { id: 4, title: 'Evening Momos & Cold Coffee', amount: 140, category: 'Fun',    when: 'Yesterday' },
+      { id: 5, title: 'Lab Manual Printout', amount: 110, category: 'Study',  when: 'Dec 16' },
+      { id: 6, title: 'Masala Chai & Bun Maska', amount: 55,  category: 'Food',   when: 'Dec 15' },
+      { id: 7, title: 'Weekend Movie Ticket', amount: 280, category: 'Fun',    when: 'Dec 14' },
+      { id: 8, title: 'Auto Rickshaw to Campus', amount: 80,  category: 'Travel', when: 'Dec 13' },
+      { id: 9, title: 'Hostel Midnight Snacks', amount: 180, category: 'Food',   when: 'Dec 12' }
+    ];
+
+    let monthlyBudget = INITIAL_BUDGET;
+    let expenses = INITIAL_EXPENSES.map(x => ({ ...x }));
+    let nextId = 100;
+    let activeFilter = 'All';
+    let selectedFormCat = 'Food';
+    let lastAddedId = null;
+    let lastUpdatedCat = null;
+    let toastTimer = null;
+
+    const fmt = (n) => {
+      const abs = Math.abs(n);
+      const hasDec = Math.round(abs * 100) % 100 !== 0;
+      return `₹${abs.toLocaleString('en-IN', { minimumFractionDigits: hasDec ? 2 : 0, maximumFractionDigits: 2 })}`;
+    };
+    const fmtSigned = (n) => (n < 0 ? `-${fmt(n)}` : fmt(n));
+    const escapeHtml = (s) => s.replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+
+    const toastEl = document.getElementById('toast');
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('is-visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 2500);
+    }
+
+    function renderAll() {
+      const totalSpent = expenses.reduce((s, e) => s + e.amount, 0);
+      const remaining = monthlyBudget - totalSpent;
+      const pct = monthlyBudget > 0 ? (totalSpent / monthlyBudget) * 100 : 100;
+      const clampedPct = Math.min(100, Math.max(0, pct));
+
+      // Hero Summary Bar
+      document.getElementById('nav-budget').textContent = fmt(monthlyBudget);
+      document.getElementById('nav-count').textContent = String(expenses.length);
+      document.getElementById('thumb-spent').textContent = fmt(totalSpent);
+      document.getElementById('thumb-daily').textContent = fmt(Math.round(Math.max(0, remaining / 12)));
+
+      const heroRem = document.getElementById('hero-remaining');
+      heroRem.textContent = fmtSigned(remaining);
+      heroRem.classList.toggle('is-danger', remaining < 0);
+
+      document.getElementById('bar-spent').textContent = fmt(totalSpent);
+      document.getElementById('bar-budget').textContent = fmt(monthlyBudget);
+      document.getElementById('bar-pct').textContent = `${pct.toFixed(1)}% used`;
+
+      const fill = document.getElementById('master-fill');
+      fill.style.width = `${clampedPct.toFixed(1)}%`;
+      fill.classList.remove('is-warn', 'is-danger');
+      document.getElementById('master-progressbar').setAttribute('aria-valuenow', String(Math.round(clampedPct)));
+
+      const healthText = document.getElementById('health-text');
+      if (pct >= 90 || remaining < 0) {
+        fill.classList.add('is-danger');
+        healthText.textContent = remaining < 0 ? `Over Budget by ${fmt(Math.abs(remaining))}` : 'Near Limit · Slow down';
+      } else if (pct >= 70) {
+        fill.classList.add('is-warn');
+        healthText.textContent = 'Watch Spend · Pacing warm';
+      } else {
+        healthText.textContent = 'On Track · Healthy pace';
+      }
+
+      // Section 2: 4 Category Spending Bars (plain CSS)
+      const catTotals = { Food: 0, Travel: 0, Study: 0, Fun: 0 };
+      for (const e of expenses) if (catTotals[e.category] !== undefined) catTotals[e.category] += e.amount;
+
+      document.getElementById('category-bars').innerHTML = Object.entries(CATEGORIES).map(([name, cfg]) => {
+        const spent = catTotals[name];
+        const cPct = cfg.limit > 0 ? (spent / cfg.limit) * 100 : 0;
+        const barColor = cPct >= 95 ? 'var(--danger)' : cPct >= 75 ? 'var(--warn)' : cfg.color;
+        const left = cfg.limit - spent;
+        const isActive = activeFilter === name;
+        const isUpdated = lastUpdatedCat === name;
+
+        return `
+          <button type="button" class="cat-row ${isActive ? 'is-active' : ''} ${isUpdated ? 'is-updated' : ''}" data-filter-cat="${name}">
+            <div class="cat-head">
+              <span>${cfg.icon} ${name}</span>
+              <span class="num">${fmt(spent)} / ${fmt(cfg.limit)}</span>
+            </div>
+            <div class="cat-track">
+              <div class="cat-fill" style="width: ${Math.min(100, cPct).toFixed(1)}%; background: ${barColor};"></div>
+            </div>
+            <div class="cat-foot">
+              <span>${left >= 0 ? `${fmt(left)} left` : `Over by ${fmt(Math.abs(left))}`}</span>
+              <span class="num">${Math.round(cPct)}%</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      // Section 3: Filter Pills + Recent Expenses List
+      const counts = { All: expenses.length, Food: 0, Travel: 0, Study: 0, Fun: 0 };
+      for (const e of expenses) counts[e.category] = (counts[e.category] || 0) + 1;
+
+      document.getElementById('filter-bar').innerHTML = ['All', ...Object.keys(CATEGORIES)].map(cat => {
+        const icon = cat === 'All' ? '' : `${CATEGORIES[cat].icon} `;
+        return `<button type="button" class="f-pill ${activeFilter === cat ? 'is-active' : ''}" data-filter="${cat}" role="tab" aria-selected="${activeFilter === cat}">${icon}${cat} <span class="num">${counts[cat]}</span></button>`;
+      }).join('');
+
+      const filtered = activeFilter === 'All' ? expenses : expenses.filter(e => e.category === activeFilter);
+      const filteredSum = filtered.reduce((s, e) => s + e.amount, 0);
+
+      document.getElementById('filter-summary').innerHTML = `
+        <span>Showing ${filtered.length} ${activeFilter === 'All' ? 'total' : activeFilter} item${filtered.length === 1 ? '' : 's'}</span>
+        <span class="num">${fmt(filteredSum)}</span>
+      `;
+
+      document.getElementById('expense-list').innerHTML = filtered.length === 0
+        ? `<div class="exp-row"><span>No expenses in ${activeFilter} yet.</span></div>`
+        : filtered.map(item => `
+            <div class="exp-row ${item.id === lastAddedId ? 'is-new' : ''}">
+              <div>
+                <div class="exp-title">${CATEGORIES[item.category].icon} ${escapeHtml(item.title)}</div>
+                <div class="exp-meta">${item.category} · ${escapeHtml(item.when)}</div>
+              </div>
+              <div class="exp-right">
+                <span class="exp-amt num">-${fmt(item.amount)}</span>
+                <button type="button" class="del-btn" data-delete-id="${item.id}" aria-label="Delete ${escapeHtml(item.title)}">&times;</button>
+              </div>
+            </div>
+          `).join('');
+
+      lastAddedId = null;
+      lastUpdatedCat = null;
+    }
+
+    function addExpense(title, amount, category) {
+      const clean = title.trim();
+      const val = Number(amount);
+      const errEl = document.getElementById('form-error');
+      if (!clean) { errEl.textContent = 'Enter a short description.'; return false; }
+      if (!Number.isFinite(val) || val <= 0) { errEl.textContent = 'Enter an amount above ₹0.'; return false; }
+      errEl.textContent = '';
+
+      const item = { id: nextId++, title: clean, amount: Math.round(val * 100) / 100, category, when: 'Just now' };
+      expenses.unshift(item);
+      lastAddedId = item.id;
+      lastUpdatedCat = category;
+      if (activeFilter !== 'All' && activeFilter !== category) activeFilter = category;
+      renderAll();
+      nudgeSpin(Math.PI * 0.9);
+      showToast(`Added ${clean} (${fmt(item.amount)}) to ${category}`);
+      return true;
+    }
+
+    // Event bindings
+    document.getElementById('expense-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const t = document.getElementById('exp-title');
+      const a = document.getElementById('exp-amount');
+      if (addExpense(t.value, a.value, selectedFormCat)) {
+        t.value = '';
+        a.value = '';
+      }
+    });
+
+    document.getElementById('cat-picker').addEventListener('click', (e) => {
+      const btn = e.target.closest('.pick-btn');
+      if (!btn) return;
+      selectedFormCat = btn.dataset.cat;
+      document.querySelectorAll('.pick-btn').forEach(b => b.classList.toggle('is-selected', b === btn));
+    });
+
+    document.querySelectorAll('.sample-chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        const { sampleTitle, sampleAmount, sampleCat } = chip.dataset;
+        selectedFormCat = sampleCat;
+        document.querySelectorAll('.pick-btn').forEach(b => b.classList.toggle('is-selected', b.dataset.cat === sampleCat));
+        addExpense(sampleTitle, sampleAmount, sampleCat);
+      });
+    });
+
+    document.getElementById('category-bars').addEventListener('pointermove', (e) => {
+      const row = e.target.closest('.cat-row');
+      if (!row) return;
+      const r = row.getBoundingClientRect();
+      row.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      row.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+
+    document.getElementById('category-bars').addEventListener('click', (e) => {
+      const row = e.target.closest('.cat-row');
+      if (!row) return;
+      const cat = row.dataset.filterCat;
+      activeFilter = activeFilter === cat ? 'All' : cat;
+      renderAll();
+      showToast(activeFilter === 'All' ? 'Showing all categories' : `Filtered to ${activeFilter}`);
+    });
+
+    document.getElementById('filter-bar').addEventListener('click', (e) => {
+      const pill = e.target.closest('.f-pill');
+      if (!pill) return;
+      activeFilter = pill.dataset.filter;
+      renderAll();
+    });
+
+    document.getElementById('expense-list').addEventListener('click', (e) => {
+      const del = e.target.closest('.del-btn');
+      if (!del) return;
+      const id = Number(del.dataset.deleteId);
+      const removed = expenses.find(x => x.id === id);
+      expenses = expenses.filter(x => x.id !== id);
+      renderAll();
+      if (removed) {
+        nudgeSpin(-Math.PI * 0.5);
+        showToast(`Removed ${removed.title}`);
+      }
+    });
+
+    document.getElementById('btn-edit-budget').addEventListener('click', () => {
+      const raw = window.prompt('Set monthly pocket money limit (₹):', String(monthlyBudget));
+      if (raw === null) return;
+      const val = Number(raw);
+      if (!Number.isFinite(val) || val <= 0) return;
+      monthlyBudget = Math.round(val * 100) / 100;
+      renderAll();
+      showToast(`Monthly limit set to ${fmt(monthlyBudget)}`);
+    });
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      monthlyBudget = INITIAL_BUDGET;
+      expenses = INITIAL_EXPENSES.map(x => ({ ...x }));
+      activeFilter = 'All';
+      renderAll();
+      nudgeSpin(Math.PI);
+      showToast('Demo data restored');
+    });
+
+    // =========================================================================
+    // 2. LENIS SMOOTH SCROLL & INTERSECTION REVEALS
+    // =========================================================================
+    let lenis = null;
+    if (!prefersReducedMotion && window.Lenis) {
+      lenis = new window.Lenis({
+        duration: 1.15,
+        easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+        smoothWheel: true
+      });
+    }
+
+    document.querySelectorAll('[data-scroll]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        const target = el.getAttribute('data-scroll');
+        if (!target) return;
+        e.preventDefault();
+        if (lenis) lenis.scrollTo(target, { duration: 1.6 });
+        else document.querySelector(target)?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
+      });
+    });
+
+    const copyObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.35) {
+          entry.target.classList.add('is-revealed');
+          copyObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.35 });
+
+    document.querySelectorAll('.copy-block').forEach(b => copyObserver.observe(b));
+
+    // =========================================================================
+    // 3. THREE.JS 3D SPINNING CASHFOLIO WITH 4-POSE SCROLL CHOREOGRAPHY
+    // =========================================================================
+    const canvas = document.getElementById('gl');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+
+    const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+    const FOV = 28;
+    const camera = new THREE.PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 0, 10);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.25);
+    keyLight.position.set(2, 3, 4);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x9ec0ff, 0.9);
+    rimLight.position.set(-3, 1.5, -2);
+    scene.add(rimLight);
+
+    const place = new THREE.Group();
+    const spin = new THREE.Group();
+    place.add(spin);
+    scene.add(place);
+
+    // Build 3D Cashfolio Emblem (Wallet + Frosted Card + Gold Coin + 4 Category Spheres)
+    function roundedRect(w, h, r) {
+      const s = new THREE.Shape();
+      const x = -w / 2, y = -h / 2;
+      s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+      return s;
+    }
+
+    const walletGeo = new THREE.ExtrudeGeometry(roundedRect(2.1, 1.48, 0.24), {
+      depth: 0.34, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.07, bevelSegments: 5
+    });
+    walletGeo.center();
+    const walletMesh = new THREE.Mesh(walletGeo, new THREE.MeshStandardMaterial({
+      color: 0x122b24, roughness: 0.38, metalness: 0.15, envMapIntensity: 1.25
+    }));
+    spin.add(walletMesh);
+
+    const cardGeo = new THREE.ExtrudeGeometry(roundedRect(1.68, 1.15, 0.15), {
+      depth: 0.06, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3
+    });
+    cardGeo.center();
+    const cardMesh = new THREE.Mesh(cardGeo, new THREE.MeshPhysicalMaterial({
+      color: 0x10b981, roughness: 0.18, metalness: 0.05, transmission: 0.38, thickness: 0.4, envMapIntensity: 1.3
+    }));
+    cardMesh.position.set(0.14, 0.44, -0.06);
+    cardMesh.rotation.z = -0.08;
+    spin.add(cardMesh);
+
+    const coinMat = new THREE.MeshStandardMaterial({ color: 0xf5c451, roughness: 0.22, metalness: 0.85, envMapIntensity: 1.35 });
+    const coinGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.14, 48);
+    coinGeo.rotateX(Math.PI / 2);
+    const coinMesh = new THREE.Mesh(coinGeo, coinMat);
+    coinMesh.position.set(-0.3, -0.14, 0.29);
+    spin.add(coinMesh);
+
+    const dCanvas = document.createElement('canvas');
+    dCanvas.width = 256; dCanvas.height = 256;
+    const dCtx = dCanvas.getContext('2d');
+    dCtx.fillStyle = '#F5C451'; dCtx.beginPath(); dCtx.arc(128, 128, 120, 0, Math.PI * 2); dCtx.fill();
+    dCtx.fillStyle = '#122B24'; dCtx.font = '900 140px "Sour Gummy", sans-serif';
+    dCtx.textAlign = 'center'; dCtx.textBaseline = 'middle'; dCtx.fillText('₹', 128, 134);
+    const dTex = new THREE.CanvasTexture(dCanvas);
+    dTex.colorSpace = THREE.SRGBColorSpace;
+    const frontFace = new THREE.Mesh(
+      new THREE.CircleGeometry(0.45, 32),
+      new THREE.MeshStandardMaterial({ map: dTex, roughness: 0.28, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -2 })
+    );
+    frontFace.position.set(-0.3, -0.14, 0.365);
+    spin.add(frontFace);
+
+    [0xf97316, 0x0ea5e9, 0x8b5cf6, 0xec4899].forEach((hex, i) => {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.13, 20, 20),
+        new THREE.MeshStandardMaterial({ color: hex, roughness: 0.25, metalness: 0.1 })
+      );
+      const a = (i / 4) * Math.PI * 2 + 0.6;
+      m.position.set(Math.cos(a) * 1.48, Math.sin(a) * 0.92, i % 2 === 0 ? 0.25 : -0.25);
+      spin.add(m);
+    });
+
+    const bbox = new THREE.Box3().setFromObject(spin);
+    const modelH = bbox.max.y - bbox.min.y;
+
+    // 4 Scroll Poses (matched to Kumo choreography)
+    const DESKTOP_POSES = [
+      { x: 0.50, y: 0.44, h: 0.46, roll: 7,  pitch: 16 },
+      { x: 0.75, y: 0.58, h: 0.66, roll: 12, pitch: 10 },
+      { x: 0.24, y: 0.52, h: 0.54, roll: -5, pitch: -4 },
+      { x: 0.73, y: 0.55, h: 0.62, roll: 20, pitch: -14 }
+    ];
+    const SMALL_POSES = [
+      { x: 0.60, y: 0.32, h: 0.26, roll: 7,  pitch: 16 },
+      { x: 0.55, y: 0.76, h: 0.28, roll: 12, pitch: 10 },
+      { x: 0.45, y: 0.76, h: 0.26, roll: -5, pitch: -4 },
+      { x: 0.55, y: 0.78, h: 0.26, roll: 20, pitch: -14 }
+    ];
+
+    const isSmall = () => window.innerWidth < 820 || (window.innerWidth / window.innerHeight) < 0.8;
+    const clamp01 = (v) => Math.max(0, Math.min(1, v));
+    const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+
+    const sections = ['#hero', '#s2', '#s3', '#s4'].map(id => document.querySelector(id));
+    let curPose = { ... (isSmall() ? SMALL_POSES[0] : DESKTOP_POSES[0]) };
+
+    // Turntable & Drag
+    const targetSpeed = prefersReducedMotion ? 0 : (Math.PI * 2) / 4.5;
+    let speed = targetSpeed;
+    let nudge = 0;
+    let dragging = false;
+    let lastX = 0;
+
+    function nudgeSpin(rad) {
+      if (!prefersReducedMotion) nudge += rad;
+    }
+
+    // Mouse hover 3D tilt
+    let hoverNX = 0;
+    let hoverNY = 0;
+    let curHoverX = 0;
+    let curHoverY = 0;
+    // =========================================================================
+    // 4. AESTHETIC SPRINKLE FX (CLICK BURST + MOUSE MOVE TRAIL)
+    // =========================================================================
+    const fxCanvas = document.getElementById('fx-sprinkle');
+    const fxCtx = fxCanvas.getContext('2d');
+    const SPRINKLE_COLORS = ['#122B24', '#FFFDF7', '#F5C451', '#F97316', '#0EA5E9', '#8B5CF6', '#EC4899', '#10B981'];
+    const particles = [];
+    let lastTrailTime = 0;
+
+    function resizeFx() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      fxCanvas.width = Math.floor(window.innerWidth * dpr);
+      fxCanvas.height = Math.floor(window.innerHeight * dpr);
+      fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeFx);
+    resizeFx();
+
+    function spawnSprinkles(x, y, count, isBurst) {
+      if (prefersReducedMotion) return;
+      for (let i = 0; i < count; i++) {
+        const angle = isBurst
+          ? (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45
+          : Math.random() * Math.PI * 2;
+        const spd = isBurst
+          ? 110 + Math.random() * 210
+          : 18 + Math.random() * 42;
+        const shapes = ['pill', 'dot', 'sparkle'];
+        const shape = isBurst && i % 7 === 0 ? 'rupee' : shapes[Math.floor(Math.random() * shapes.length)];
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd - (isBurst ? 75 : 15),
+          size: isBurst ? 4.5 + Math.random() * 4.5 : 3 + Math.random() * 2.5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 9,
+          life: 0,
+          maxLife: isBurst ? 0.65 + Math.random() * 0.35 : 0.42 + Math.random() * 0.25,
+          color: SPRINKLE_COLORS[Math.floor(Math.random() * SPRINKLE_COLORS.length)],
+          shape
+        });
+      }
+      if (particles.length > 220) {
+        particles.splice(0, particles.length - 220);
+      }
+    }
+
+    window.addEventListener('pointerdown', (e) => {
+      spawnSprinkles(e.clientX, e.clientY, 20, true);
+    }, { passive: true });
+
+    window.addEventListener('pointermove', (e) => {
+      if (prefersReducedMotion) return;
+      hoverNX = (e.clientX / window.innerWidth) * 2 - 1;
+      hoverNY = (e.clientY / window.innerHeight) * 2 - 1;
+      const now = performance.now();
+      if (now - lastTrailTime > 36) {
+        lastTrailTime = now;
+        spawnSprinkles(e.clientX, e.clientY, 2, false);
+      }
+    }, { passive: true });
+
+    function updateAndDrawSprinkles(dt) {
+      fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life += dt;
+        if (p.life >= p.maxLife) {
+          particles.splice(i, 1);
+          continue;
+        }
+        const t = p.life / p.maxLife;
+        p.vx *= Math.exp(-dt * 2.6);
+        p.vy += 420 * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.rot += p.vRot * dt;
+
+        const alpha = 1 - t * t;
+        const scale = 1 - t * 0.35;
+        fxCtx.save();
+        fxCtx.globalAlpha = alpha;
+        fxCtx.translate(p.x, p.y);
+        fxCtx.rotate(p.rot);
+        fxCtx.scale(scale, scale);
+        fxCtx.fillStyle = p.color;
+
+        if (p.shape === 'pill') {
+          const w = p.size * 1.9;
+          const h = p.size * 0.72;
+          fxCtx.beginPath();
+          fxCtx.roundRect(-w / 2, -h / 2, w, h, h / 2);
+          fxCtx.fill();
+        } else if (p.shape === 'dot') {
+          fxCtx.beginPath();
+          fxCtx.arc(0, 0, p.size * 0.55, 0, Math.PI * 2);
+          fxCtx.fill();
+        } else if (p.shape === 'sparkle') {
+          const r = p.size * 0.95;
+          fxCtx.beginPath();
+          fxCtx.moveTo(0, -r);
+          fxCtx.quadraticCurveTo(0, 0, r, 0);
+          fxCtx.quadraticCurveTo(0, 0, 0, r);
+          fxCtx.quadraticCurveTo(0, 0, -r, 0);
+          fxCtx.quadraticCurveTo(0, 0, 0, -r);
+          fxCtx.fill();
+        } else {
+          fxCtx.font = `900 ${Math.round(p.size * 2.2)}px "Sour Gummy", sans-serif`;
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          fxCtx.fillText('₹', 0, 0);
+        }
+        fxCtx.restore();
+      }
+    }
+
+    const dragHandle = document.getElementById('drag-handle');
+    dragHandle.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      lastX = e.clientX;
+      dragHandle.setPointerCapture(e.pointerId);
+    });
+    dragHandle.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      lastX = e.clientX;
+      spin.rotation.y += dx * 0.012;
+      speed = dx * 0.012 * 60;
+    });
+    dragHandle.addEventListener('pointerup', () => { dragging = false; });
+    dragHandle.addEventListener('pointercancel', () => { dragging = false; });
+
+    document.getElementById('btn-turn-left').addEventListener('click', () => nudgeSpin(-Math.PI / 2));
+    document.getElementById('btn-turn-right').addEventListener('click', () => nudgeSpin(Math.PI / 2));
+
+    // Resize
+    function onResize() {
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', onResize);
+    onResize();
+
+    // Ribbon marquee setup
+    const marqueeEl = document.getElementById('marquee-path');
+    let phraseLen = 400;
+    let marqueeOffset = 0;
+    document.fonts?.ready.then(() => {
+      try {
+        const total = marqueeEl.getComputedTextLength();
+        if (total > 0) phraseLen = total / 5;
+      } catch (_) {}
+    });
+
+    // Opening animation
+    const introStart = performance.now();
+    const heroEl = document.getElementById('hero');
+    if (!prefersReducedMotion) {
+      heroEl.animate([{ opacity: 0, filter: 'blur(24px)' }, { opacity: 1, filter: 'blur(0px)' }], {
+        duration: 480, easing: 'ease-out', fill: 'forwards'
+      }).onfinish = () => heroEl.classList.remove('stagefade');
+    } else {
+      heroEl.classList.remove('stagefade');
+    }
+
+    // Main loop
+    let lastNow = performance.now();
+    function tick(now) {
+      requestAnimationFrame(tick);
+      if (lenis) lenis.raf(now);
+      const dt = Math.min(0.05, (now - lastNow) / 1000);
+      lastNow = now;
+
+      // Scroll pose calculation
+      const y = lenis ? lenis.scroll : window.scrollY;
+      const tops = sections.map(s => s.offsetTop);
+      let seg = 0;
+      for (let i = 0; i < tops.length - 1; i++) {
+        if (y >= tops[i]) seg = i;
+      }
+      const span = Math.max(1, tops[seg + 1] - tops[seg]);
+      const u = clamp01((y - tops[seg]) / span);
+      const k = easeInOutCubic(clamp01((u - 0.04) / 0.68));
+      const poses = isSmall() ? SMALL_POSES : DESKTOP_POSES;
+      const a = poses[seg];
+      const b = poses[Math.min(poses.length - 1, seg + 1)];
+
+      let targetY = a.y + (b.y - a.y) * k;
+      if (y > tops[3]) {
+        targetY -= (y - tops[3]) / window.innerHeight;
+      }
+
+      // Opening rise (0.30s -> 1.05s)
+      const elapsed = (now - introStart) / 1000;
+      let riseOffset = 0;
+      if (!prefersReducedMotion && elapsed < 1.05) {
+        const tRise = clamp01((elapsed - 0.30) / 0.75);
+        riseOffset = (1 - easeOutCubic(tRise)) * 0.95;
+      }
+
+      const target = {
+        x: a.x + (b.x - a.x) * k,
+        y: targetY + riseOffset,
+        h: a.h + (b.h - a.h) * k,
+        roll: a.roll + (b.roll - a.roll) * k,
+        pitch: a.pitch + (b.pitch - a.pitch) * k
+      };
+
+      const damp = 1 - Math.exp(-dt * 7.5);
+      curPose.x += (target.x - curPose.x) * damp;
+      curPose.y += (target.y - curPose.y) * damp;
+      curPose.h += (target.h - curPose.h) * damp;
+      curPose.roll += (target.roll - curPose.roll) * damp;
+      curPose.pitch += (target.pitch - curPose.pitch) * damp;
+
+      const visH = 2 * Math.tan((FOV * Math.PI / 180) / 2) * 10;
+      const visW = visH * camera.aspect;
+      curHoverX += (hoverNX - curHoverX) * (1 - Math.exp(-dt * 6));
+      curHoverY += (hoverNY - curHoverY) * (1 - Math.exp(-dt * 6));
+      place.position.set((curPose.x - 0.5) * visW + curHoverX * 0.14, -(curPose.y - 0.5) * visH - curHoverY * 0.1, 0);
+      place.scale.setScalar((curPose.h * visH) / modelH);
+      place.rotation.set(
+        curPose.pitch * Math.PI / 180 + curHoverY * 0.14,
+        curHoverX * 0.18,
+        curPose.roll * Math.PI / 180 - curHoverX * 0.08
+      );
+
+      // Turntable
+      if (!dragging) {
+        speed += (targetSpeed - speed) * (1 - Math.exp(-dt * 2.2));
+        spin.rotation.y += speed * dt;
+      }
+      if (Math.abs(nudge) > 0.0005) {
+        const step = nudge * (1 - Math.exp(-dt * 6));
+        spin.rotation.y += step;
+        nudge -= step;
+      }
+
+      // Ribbon marquee
+      if (!prefersReducedMotion && phraseLen > 0) {
+        marqueeOffset = (marqueeOffset - 70 * dt) % phraseLen;
+        if (marqueeOffset > 0) marqueeOffset -= phraseLen;
+        marqueeEl.setAttribute('startOffset', String(marqueeOffset));
+      }
+
+      renderer.render(scene, camera);
+      updateAndDrawSprinkles(dt);
+    }
+
+    renderAll();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>
